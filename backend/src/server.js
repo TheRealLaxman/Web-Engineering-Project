@@ -2,8 +2,10 @@ import { createApp } from './app.js';
 import { config } from './config/env.js';
 import { createContainer } from './container.js';
 import { bootstrapAdmin } from './data/bootstrap-admin.js';
+import { migrate } from './db/migrate.js';
 
 const container = createContainer();
+await migrate(container.pool);
 await bootstrapAdmin(container.usersService, config.admin);
 const app = createApp(container);
 
@@ -15,9 +17,12 @@ const server = app.listen(config.port, config.host, () => {
   console.log(`👤 Users API on http://${config.host}:${config.port} (${config.env}, pid ${process.pid})`);
 });
 
-function shutdown(signal) {
+async function shutdown(signal) {
   console.log(`${signal} received — shutting down`);
-  server.close(() => process.exit(0));
+  server.close(async () => {
+    await container.pool.end();
+    process.exit(0);
+  });
   server.closeIdleConnections();
   setTimeout(() => process.exit(1), 10_000).unref();
 }

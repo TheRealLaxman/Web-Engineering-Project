@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { RefreshTokensRepository } from '../../src/repositories/refresh-tokens.repository.js';
-import { UsersRepository } from '../../src/repositories/users.repository.js';
 import { TokenService } from '../../src/services/token.service.js';
 import { UsersService } from '../../src/services/users.service.js';
+import { InMemoryUsersRepository } from '../fakes/users.repository.js';
 import { fakeHash, fakeVerify } from '../helpers.js';
 
 const opts = {
@@ -20,7 +20,7 @@ describe('TokenService', () => {
 
   beforeEach(async () => {
     tokens = new TokenService(new RefreshTokensRepository(), opts);
-    users = new UsersService(new UsersRepository(), { hash: fakeHash, verify: fakeVerify });
+    users = new UsersService(new InMemoryUsersRepository(), { hash: fakeHash, verify: fakeVerify });
     user = await users.create({ firstName: 'Sita', lastName: 'G', email: 'sita@test.com', password: 'Secret123' }, { role: 'customer' });
   });
 

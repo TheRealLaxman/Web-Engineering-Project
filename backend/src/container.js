@@ -1,4 +1,5 @@
 import { config } from './config/env.js';
+import { createPool } from './db/pool.js';
 import { createAuthenticate } from './middleware/authenticate.js';
 import { AuthController } from './controllers/auth.controller.js';
 import { AvatarController } from './controllers/avatar.controller.js';
@@ -26,7 +27,10 @@ function createStorage(uploads) {
 //   repository → service → controller
 // `overrides` lets tests swap any piece (e.g. a fake password verifier or a fake fetch).
 export function createContainer(overrides = {}) {
-  const usersRepository = overrides.usersRepository ?? new UsersRepository();
+  // Tests inject a fake repository/service; only production needs a real pool.
+  const needsUsersRepository = !overrides.usersRepository && !overrides.usersService;
+  const pool = overrides.pool ?? (needsUsersRepository ? createPool() : null);
+  const usersRepository = overrides.usersRepository ?? (needsUsersRepository ? new UsersRepository(pool) : null);
   const refreshTokensRepository = overrides.refreshTokensRepository ?? new RefreshTokensRepository();
   const usersService =
     overrides.usersService ??
@@ -49,6 +53,7 @@ export function createContainer(overrides = {}) {
   const authController = overrides.authController ?? new AuthController(authService, usersService, githubClient);
 
   return {
+    pool,
     usersRepository,
     refreshTokensRepository,
     usersService,

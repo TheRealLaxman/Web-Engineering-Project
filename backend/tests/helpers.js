@@ -3,6 +3,7 @@ import { config } from '../src/config/env.js';
 import { createApp } from '../src/app.js';
 import { createContainer } from '../src/container.js';
 import { bootstrapAdmin } from '../src/data/bootstrap-admin.js';
+import { InMemoryUsersRepository } from './fakes/users.repository.js';
 
 // ── Fast password fakes (scrypt is deliberately slow; tests must not be) ──
 export const fakeHash = async (plain) => `fake-hash:${plain}`;
@@ -33,7 +34,14 @@ export const RAM = {
 
 // ── App builder: a fresh in-memory DB + fake hasher per test ──
 export async function buildTestApp(overrides = {}) {
-  const container = createContainer({ hashPassword: fakeHash, verifyPassword: fakeVerify, ...overrides });
+  const useRealRepository = overrides.usersRepository || overrides.usersService || overrides.pool;
+  const usersRepository = useRealRepository ? overrides.usersRepository : new InMemoryUsersRepository();
+  const container = createContainer({
+    hashPassword: fakeHash,
+    verifyPassword: fakeVerify,
+    usersRepository,
+    ...overrides,
+  });
   await bootstrapAdmin(container.usersService, { email: ADMIN.email, password: ADMIN.password });
   return { app: createApp(container), container };
 }

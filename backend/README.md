@@ -62,3 +62,17 @@ Uploading through the API is simple, works with local disk, and lets us validate
 
 A new UUID version produces a new URL for every avatar upload, so browsers and CDNs cannot serve a stale cached image after a profile picture changes. Because the key is unique, we can safely mark uploads as immutable and cache them for a year. Random server-generated names also avoid using user-controlled filenames in paths and reduce the chance of collisions while old files are being deleted.
 
+## Assignment 3.1 — Written Questions
+
+1. Why is a unique index on `lower(email)` better than only checking `findByEmail` in JavaScript?
+
+The JavaScript check reads the table, decides the email is free, and then inserts in a separate step. Two concurrent requests can both run that check before either insert commits, so both pass and duplicate accounts are created. A unique index is enforced by PostgreSQL inside the database, so the second `INSERT` fails with `23505` even under a race, and the repository translates that into a 409. Using `lower(email)` also makes `Sita@example.com` and `sita@example.com` the same account, matching the API's normalisation rule. The service check is still useful for a friendly early error, but the index is the real guarantee.
+
+2. What is a SQL injection, and how do `$1` placeholders prevent it?
+
+SQL injection happens when user input is concatenated into a query string, letting an attacker change the query's structure (for example an email like `' OR '1'='1` or `'; DROP TABLE users; --`). With `$1` placeholders, `pg` sends the SQL text and the values separately; the database parses the query first and then binds the values as data, never as SQL. A malicious value is therefore stored or compared literally and cannot alter the query shape. Every query in `UsersRepository` uses placeholders for this reason.
+
+3. Explain `PRIMARY KEY` vs `UNIQUE INDEX` using your users table.
+
+`id UUID PRIMARY KEY` both uniquely identifies each row and forbids `NULL`; it is the table's main row identity and is referenced by foreign keys such as `audit_events.user_id`. `email` uses `CREATE UNIQUE INDEX users_email_lower_uidx ON users (lower(email))`, which is a separate uniqueness rule on an expression rather than the row identity, and it can be dropped or changed without changing the primary key. PostgreSQL automatically creates indexes for primary keys and unique constraints, but our email rule is an explicit unique index because it applies `lower()`. Together they show that uniqueness and identity are related but not the same thing.
+
